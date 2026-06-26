@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare 2000</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --win-bg:#1a1a2e;
+            --win-surface:#16213e;
+            --win-panel:#0f3460;
+            --win-border:#00ff41;
+            --win-border2:#00ccff;
+            --win-accent:#ff6b35;
+            --win-accent2:#ffdd00;
+            --win-text:#00ff41;
+            --win-text2:#00ccff;
+            --win-muted:#4a7c59;
+            --win-dark:#050d1a;
+        }
+        body{
+            font-family:'Share Tech Mono',monospace;
+            background:var(--win-dark);
+            color:var(--win-text);
+            min-height:100vh;
+            background-image:
+                    linear-gradient(rgba(0,255,65,0.03) 1px,transparent 1px),
+                    linear-gradient(90deg,rgba(0,255,65,0.03) 1px,transparent 1px);
+            background-size:20px 20px;
+        }
+        .scanlines{
+            position:fixed;inset:0;pointer-events:none;z-index:9999;
+            background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.15) 2px,rgba(0,0,0,0.15) 4px);
+        }
+        .crt{position:fixed;inset:0;pointer-events:none;z-index:9998;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,0.6) 100%)}
+        .page{display:none}
+        .page.active{display:block}
+
+        /* WINAMP WINDOW STYLES */
+        .win-window{
+            border:2px solid var(--win-border);
+            box-shadow:0 0 20px rgba(0,255,65,0.3),inset 0 0 20px rgba(0,0,0,0.5),4px 4px 0 rgba(0,255,65,0.2);
+            background:var(--win-surface);
+        }
+        .win-titlebar{
+            background:linear-gradient(90deg,var(--win-panel),#0a1628,var(--win-panel));
+            padding:6px 10px;
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            border-bottom:2px solid var(--win-border);
+        }
+        .win-title{
+            font-family:'VT323',monospace;
+            font-size:16px;
+            color:var(--win-accent2);
+            letter-spacing:2px;
+            text-shadow:0 0 10px var(--win-accent2);
+        }
+        .win-controls{display:flex;gap:4px}
+        .win-btn{
+            width:16px;height:16px;border:1px solid;
+            display:flex;align-items:center;justify-content:center;
+            font-size:10px;cursor:pointer;font-family:'Share Tech Mono',monospace;
+        }
+        .win-btn-min{border-color:#ffdd00;color:#ffdd00}
+        .win-btn-max{border-color:#00ccff;color:#00ccff}
+        .win-btn-close{border-color:#ff4444;color:#ff4444}
+
+        /* AUTH */
+        .auth-wrap{
+            min-height:100vh;
+            display:flex;align-items:center;justify-content:center;
+            padding:2rem;
+            flex-direction:column;
+            gap:16px;
+        }
+        .boot-text{
+            font-family:'VT323',monospace;
+            font-size:14px;
+            color:var(--win-muted);
+            text-align:center;
+            letter-spacing:1px;
+            animation:blink 1s infinite;
+        }
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+        .auth-card{width:100%;max-width:400px}
+        .auth-body{padding:1.5rem}
+        .auth-logo{
+            font-family:'VT323',monospace;
+            font-size:42px;
+            color:var(--win-accent2);
+            text-shadow:0 0 20px var(--win-accent2),0 0 40px rgba(255,221,0,0.3);
+            letter-spacing:4px;
+            text-align:center;
+            margin-bottom:4px;
+        }
+        .auth-logo span{color:var(--win-border2);text-shadow:0 0 20px var(--win-border2)}
+        .auth-version{text-align:center;font-size:11px;color:var(--win-muted);margin-bottom:1.5rem;letter-spacing:2px}
+        .field{margin-bottom:1rem}
+        .field label{
+            display:block;font-size:11px;color:var(--win-text2);
+            letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;
+        }
+        .field input{
+            width:100%;
+            background:var(--win-dark);
+            border:1px solid var(--win-border);
+            border-right:1px solid rgba(0,255,65,0.3);
+            border-bottom:1px solid rgba(0,255,65,0.3);
+            color:var(--win-text);
+            font-family:'Share Tech Mono',monospace;
+            font-size:14px;
+            padding:8px 12px;
+            outline:none;
+            transition:all .2s;
+            box-shadow:inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .field input:focus{
+            border-color:var(--win-border2);
+            box-shadow:inset 0 0 10px rgba(0,0,0,0.5),0 0 10px rgba(0,204,255,0.3);
+            color:var(--win-border2);
+        }
+        .field input::placeholder{color:var(--win-muted)}
+        .btn-win{
+            width:100%;
+            background:linear-gradient(180deg,#1a3a1a,#0a1a0a);
+            border:2px solid var(--win-border);
+            color:var(--win-text);
+            font-family:'VT323',monospace;
+            font-size:20px;
+            letter-spacing:3px;
+            padding:10px;
+            cursor:pointer;
+            text-transform:uppercase;
+            transition:all .15s;
+            text-shadow:0 0 10px var(--win-text);
+            box-shadow:0 0 10px rgba(0,255,65,0.2),inset 0 1px 0 rgba(0,255,65,0.1);
+        }
+        .btn-win:hover{
+            background:linear-gradient(180deg,#0f3460,#051428);
+            border-color:var(--win-border2);
+            color:var(--win-border2);
+            text-shadow:0 0 15px var(--win-border2);
+            box-shadow:0 0 20px rgba(0,204,255,0.4);
+        }
+        .btn-win:active{transform:translateY(1px)}
+        .auth-switch{text-align:center;margin-top:1rem;font-size:12px;color:var(--win-muted);letter-spacing:1px}
+        .auth-switch a{color:var(--win-accent2);cursor:pointer;text-decoration:none}
+        .auth-switch a:hover{text-shadow:0 0 10px var(--win-accent2)}
+        .err{font-size:12px;color:#ff4444;margin-top:8px;display:none;padding:8px;border:1px solid rgba(255,68,68,.3);background:rgba(255,68,68,.1);letter-spacing:1px}
+        .win-separator{height:1px;background:linear-gradient(90deg,transparent,var(--win-border),transparent);margin:1rem 0}
+
+        /* HEADER */
+        header{
+            border-bottom:2px solid var(--win-border);
+            background:linear-gradient(180deg,var(--win-panel),var(--win-surface));
+            padding:0 1.5rem;
+            display:flex;align-items:center;justify-content:space-between;
+            height:52px;
+            position:sticky;top:0;z-index:100;
+            box-shadow:0 2px 20px rgba(0,255,65,0.2);
+        }
+        .header-logo{
+            font-family:'VT323',monospace;
+            font-size:28px;
+            color:var(--win-accent2);
+            text-shadow:0 0 15px var(--win-accent2);
+            letter-spacing:3px;
+            display:flex;align-items:center;gap:10px;
+        }
+        .header-logo::before{
+            content:'▶';
+            color:var(--win-border2);
+            font-size:14px;
+            animation:pulse 2s infinite;
+        }
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+        .header-nav{display:flex;align-items:center;gap:12px}
+        .lcd-display{
+            background:var(--win-dark);
+            border:1px solid var(--win-border);
+            padding:4px 12px;
+            font-size:12px;
+            color:var(--win-text);
+            letter-spacing:1px;
+            box-shadow:inset 0 0 10px rgba(0,0,0,0.8),0 0 5px rgba(0,255,65,0.2);
+        }
+        .btn-logout-win{
+            background:transparent;
+            border:1px solid rgba(255,68,68,.5);
+            color:rgba(255,68,68,.8);
+            font-family:'Share Tech Mono',monospace;
+            font-size:11px;
+            padding:5px 12px;
+            cursor:pointer;
+            letter-spacing:1px;
+            transition:all .2s;
+        }
+        .btn-logout-win:hover{border-color:#ff4444;color:#ff4444;box-shadow:0 0 10px rgba(255,68,68,.3)}
+
+        /* MAIN */
+        .main{max-width:960px;margin:0 auto;padding:1.5rem}
+
+        /* METRICS */
+        .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:1.5rem}
+        .metric{
+            background:var(--win-dark);
+            border:1px solid var(--win-border);
+            padding:1rem;
+            position:relative;
+            box-shadow:0 0 10px rgba(0,255,65,0.1);
+        }
+        .metric::before{
+            content:'';position:absolute;top:0;left:0;right:0;height:2px;
+            background:linear-gradient(90deg,transparent,var(--win-border),transparent);
+        }
+        .metric-num{
+            font-family:'VT323',monospace;
+            font-size:44px;
+            line-height:1;
+            text-shadow:0 0 15px currentColor;
+        }
+        .metric-label{font-size:11px;color:var(--win-muted);letter-spacing:2px;text-transform:uppercase;margin-top:4px}
+
+        /* PANELS */
+        .panel{
+            border:2px solid var(--win-border);
+            margin-bottom:1.5rem;
+            box-shadow:0 0 15px rgba(0,255,65,0.15);
+        }
+        .panel-header{
+            background:linear-gradient(90deg,var(--win-panel),#0a1628,var(--win-panel));
+            padding:6px 12px;
+            border-bottom:1px solid var(--win-border);
+            display:flex;align-items:center;justify-content:space-between;
+        }
+        .panel-title{
+            font-family:'VT323',monospace;
+            font-size:18px;
+            color:var(--win-accent2);
+            letter-spacing:2px;
+            text-shadow:0 0 8px var(--win-accent2);
+            display:flex;align-items:center;gap:8px;
+        }
+        .panel-body{padding:1.25rem;background:var(--win-dark)}
+
+        /* UPLOAD */
+        .upload-zone{
+            border:2px dashed var(--win-muted);
+            padding:2.5rem;
+            text-align:center;
+            cursor:pointer;
+            transition:all .2s;
+            position:relative;
+            background:rgba(0,0,0,0.3);
+        }
+        .upload-zone:hover,.upload-zone.drag{
+            border-color:var(--win-border);
+            background:rgba(0,255,65,0.05);
+            box-shadow:inset 0 0 30px rgba(0,255,65,0.05);
+        }
+        .upload-zone input{display:none}
+        .upload-ascii{
+            font-family:'VT323',monospace;
+            font-size:14px;
+            color:var(--win-muted);
+            line-height:1.4;
+            margin-bottom:12px;
+            white-space:pre;
+        }
+        .upload-title{
+            font-family:'VT323',monospace;
+            font-size:22px;
+            color:var(--win-text);
+            letter-spacing:2px;
+            text-shadow:0 0 10px var(--win-text);
+        }
+        .upload-sub{font-size:12px;color:var(--win-muted);margin-top:4px;letter-spacing:1px}
+        .upload-sub span{color:var(--win-accent2)}
+        .selected-file{
+            background:rgba(0,255,65,0.08);
+            border:1px solid var(--win-border);
+            padding:10px 14px;
+            font-size:12px;
+            color:var(--win-text);
+            margin-top:12px;
+            display:none;
+            align-items:center;
+            gap:10px;
+            letter-spacing:1px;
+        }
+        .progress{height:4px;background:rgba(0,255,65,0.1);margin-top:12px;display:none;border:1px solid rgba(0,255,65,0.2)}
+        .progress-bar{height:100%;background:linear-gradient(90deg,var(--win-border),var(--win-border2));width:0;transition:width .4s;box-shadow:0 0 10px var(--win-border)}
+        .upload-actions{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+        .btn-upload{
+            background:linear-gradient(180deg,#0f3460,#051428);
+            border:2px solid var(--win-border2);
+            color:var(--win-border2);
+            font-family:'VT323',monospace;
+            font-size:18px;
+            letter-spacing:2px;
+            padding:8px 20px;
+            cursor:pointer;
+            text-shadow:0 0 10px var(--win-border2);
+            box-shadow:0 0 10px rgba(0,204,255,0.2);
+            transition:all .2s;
+        }
+        .btn-upload:hover{box-shadow:0 0 20px rgba(0,204,255,0.4);background:linear-gradient(180deg,#1a4a80,#0a2040)}
+        .expiry-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--win-muted);letter-spacing:1px}
+        .expiry-wrap input{
+            width:52px;
+            background:var(--win-dark);
+            border:1px solid var(--win-border);
+            color:var(--win-text);
+            font-family:'Share Tech Mono',monospace;
+            font-size:13px;
+            padding:6px;
+            text-align:center;
+            outline:none;
+        }
+
+        /* FILE LIST */
+        .file-item{
+            border:1px solid rgba(0,255,65,0.2);
+            padding:.9rem 1rem;
+            display:flex;align-items:center;gap:1rem;
+            margin-bottom:8px;
+            background:rgba(0,0,0,0.3);
+            transition:all .2s;
+            position:relative;
+        }
+        .file-item::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--win-border);opacity:0;transition:opacity .2s}
+        .file-item:hover{border-color:rgba(0,255,65,0.5);background:rgba(0,255,65,0.05)}
+        .file-item:hover::before{opacity:1}
+        .file-type{
+            font-family:'VT323',monospace;
+            font-size:28px;
+            width:40px;text-align:center;
+            flex-shrink:0;
+        }
+        .file-info{flex:1;min-width:0}
+        .file-name{font-size:13px;color:var(--win-border2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px;text-shadow:0 0 8px var(--win-border2)}
+        .file-meta{font-size:11px;color:var(--win-muted);margin-top:3px;letter-spacing:1px}
+        .file-actions{display:flex;gap:6px;flex-shrink:0;align-items:center}
+        .badge{
+            font-family:'VT323',monospace;
+            font-size:14px;
+            padding:2px 8px;
+            letter-spacing:1px;
+        }
+        .badge-active{color:#00ff41;border:1px solid rgba(0,255,65,.4);text-shadow:0 0 8px #00ff41}
+        .badge-expired{color:var(--win-muted);border:1px solid rgba(74,124,89,.3)}
+        .btn-action{
+            background:transparent;
+            font-family:'Share Tech Mono',monospace;
+            font-size:11px;
+            padding:5px 10px;
+            cursor:pointer;
+            letter-spacing:1px;
+            transition:all .2s;
+        }
+        .btn-link{border:1px solid rgba(0,204,255,.4);color:var(--win-border2)}
+        .btn-link:hover{border-color:var(--win-border2);box-shadow:0 0 10px rgba(0,204,255,.3)}
+        .btn-del{border:1px solid rgba(255,68,68,.3);color:rgba(255,68,68,.6)}
+        .btn-del:hover{border-color:#ff4444;color:#ff4444;box-shadow:0 0 10px rgba(255,68,68,.3)}
+        .empty{text-align:center;padding:3rem;color:var(--win-muted);font-family:'VT323',monospace;font-size:18px;letter-spacing:2px}
+
+        /* TOAST */
+        .toast{
+            position:fixed;bottom:2rem;right:2rem;
+            background:var(--win-panel);
+            border:1px solid var(--win-border);
+            padding:10px 20px;
+            font-size:12px;
+            letter-spacing:2px;
+            opacity:0;transition:opacity .2s;
+            pointer-events:none;z-index:9999;
+            color:var(--win-text);
+            text-shadow:0 0 8px var(--win-text);
+            box-shadow:0 0 20px rgba(0,255,65,.3);
+        }
+        .toast.show{opacity:1}
+    </style>
+</head>
+<body>
+<div class="scanlines"></div>
+<div class="crt"></div>
+
+<div id="loginPage" class="page active">
+    <div class="auth-wrap">
+        <div class="boot-text">■ FILESHARE v2.0 :: INITIALIZING SECURE CONNECTION ■</div>
+        <div class="auth-card win-window">
+            <div class="win-titlebar">
+                <div class="win-title">▶ FILESHARE 2000 — LOGIN</div>
+                <div class="win-controls">
+                    <div class="win-btn win-btn-min">_</div>
+                    <div class="win-btn win-btn-max">□</div>
+                    <div class="win-btn win-btn-close">✕</div>
+                </div>
+            </div>
+            <div class="auth-body">
+                <div class="auth-logo">FILE<span>SHARE</span></div>
+                <div class="auth-version">■ v2.0.0 BUILD 2026 ■ SECURE FILE TRANSFER SYSTEM ■</div>
+                <div class="win-separator"></div>
+                <div class="field"><label>// USER EMAIL</label><input id="loginEmail" type="email" placeholder="user@domain.com" /></div>
+                <div class="field"><label>// PASSWORD</label><input id="loginPassword" type="password" placeholder="••••••••" /></div>
+                <div class="err" id="loginErr"></div>
+                <button class="btn-win" onclick="login()">[ CONNECT ]</button>
+                <div class="auth-switch" style="margin-top:12px">NO ACCOUNT? <a onclick="showPage('registerPage')">[ REGISTER NOW ]</a></div>
+            </div>
+        </div>
+        <div class="boot-text" style="animation-delay:.5s">© 2026 FILESHARE CORP — ALL RIGHTS RESERVED</div>
+    </div>
+</div>
+
+<div id="registerPage" class="page">
+    <div class="auth-wrap">
+        <div class="boot-text">■ NEW USER REGISTRATION — PLEASE FILL ALL FIELDS ■</div>
+        <div class="auth-card win-window">
+            <div class="win-titlebar">
+                <div class="win-title">▶ FILESHARE 2000 — REGISTER</div>
+                <div class="win-controls">
+                    <div class="win-btn win-btn-min">_</div>
+                    <div class="win-btn win-btn-max">□</div>
+                    <div class="win-btn win-btn-close">✕</div>
+                </div>
+            </div>
+            <div class="auth-body">
+                <div class="auth-logo">FILE<span>SHARE</span></div>
+                <div class="auth-version">■ CREATE NEW ACCOUNT ■ FREE FOREVER ■</div>
+                <div class="win-separator"></div>
+                <div class="field"><label>// DISPLAY NAME</label><input id="regName" placeholder="YOUR NAME" /></div>
+                <div class="field"><label>// EMAIL ADDRESS</label><input id="regEmail" type="email" placeholder="user@domain.com" /></div>
+                <div class="field"><label>// PASSWORD</label><input id="regPassword" type="password" placeholder="••••••••" /></div>
+                <div class="err" id="regErr"></div>
+                <button class="btn-win" onclick="register()">[ CREATE ACCOUNT ]</button>
+                <div class="auth-switch" style="margin-top:12px">HAVE ACCOUNT? <a onclick="showPage('loginPage')">[ SIGN IN ]</a></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="dashboardPage" class="page">
+    <header>
+        <div class="header-logo">FILESHARE 2000</div>
+        <div class="header-nav">
+            <div class="lcd-display" id="headerEmail">USER@SYS</div>
+            <button class="btn-logout-win" onclick="logout()">[DISCONNECT]</button>
+        </div>
+    </header>
+
+    <div class="main">
+        <div class="metrics">
+            <div class="metric">
+                <div class="metric-num" id="mTotal" style="color:var(--win-text)">0</div>
+                <div class="metric-label">// total files</div>
+            </div>
+            <div class="metric">
+                <div class="metric-num" id="mActive" style="color:#00ff41">0</div>
+                <div class="metric-label">// active links</div>
+            </div>
+            <div class="metric">
+                <div class="metric-num" id="mDownloads" style="color:var(--win-border2)">0</div>
+                <div class="metric-label">// downloads</div>
+            </div>
+            <div class="metric">
+                <div class="metric-num" id="mExpired" style="color:#ff4444">0</div>
+                <div class="metric-label">// expired</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">▶ UPLOAD FILE</div>
+                <div style="font-size:11px;color:var(--win-muted);letter-spacing:1px">MAX SIZE: UNLIMITED</div>
+            </div>
+            <div class="panel-body">
+                <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)">
+                    <input type="file" id="fileInput" onchange="fileSelected(event)" />
+                    <div class="upload-ascii">    ╔══════════════╗
+                        ║  DROP  FILE  ║
+                        ╚══════════════╝</div>
+                    <div class="upload-title">[ DROP FILE HERE ]</div>
+                    <div class="upload-sub">OR CLICK TO <span>BROWSE FILES</span> — ANY FORMAT ACCEPTED</div>
+                </div>
+                <div class="selected-file" id="selectedFile">
+                    <span style="color:var(--win-accent2)">▶</span>
+                    <span id="selectedFileName"></span>
+                </div>
+                <div class="progress" id="uploadProgress"><div class="progress-bar" id="progressBar"></div></div>
+                <div class="upload-actions">
+                    <button class="btn-upload" onclick="uploadFile()">[ UPLOAD NOW ]</button>
+                    <div class="expiry-wrap">
+                        <span>EXPIRES IN:</span>
+                        <input type="number" id="expiryDays" value="7" min="1" max="365" />
+                        <span>DAYS</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">▶ FILE LIBRARY</div>
+                <button class="btn-action btn-link" onclick="loadFiles()" style="font-size:11px">[↻ REFRESH]</button>
+            </div>
+            <div class="panel-body">
+                <div id="fileList"><div class="empty">:: NO FILES FOUND :: UPLOAD SOMETHING ::</div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const API = '';
+    let token = '';
+    let selectedFile = null;
+
+    function showPage(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        ['loginErr','regErr'].forEach(e => { const el = document.getElementById(e); if(el) el.style.display='none'; });
+    }
+
+    function showErr(id, msg) {
+        const el = document.getElementById(id);
+        el.textContent = '!! ERROR: ' + msg;
+        el.style.display = 'block';
+    }
+
+    function authHeaders() { return { 'Authorization': 'Bearer ' + token }; }
+
+    async function login() {
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value.trim();
+        if (!email || !password) { showErr('loginErr', 'EMAIL AND PASSWORD REQUIRED'); return; }
+        try {
+            const res = await fetch(API + '/api/auth/login', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            if (!res.ok) { const t = await res.text(); showErr('loginErr', t || 'INVALID CREDENTIALS'); return; }
+            const data = await res.json();
+            token = data.token;
+            document.getElementById('headerEmail').textContent = (data.email || email).toUpperCase();
+            showPage('dashboardPage');
+            loadFiles();
+            showToast(':: CONNECTION ESTABLISHED ::');
+        } catch(e) { showErr('loginErr', 'SERVER UNREACHABLE'); }
+    }
+
+    async function register() {
+        const name = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value.trim();
+        const password = document.getElementById('regPassword').value.trim();
+        if (!name || !email || !password) { showErr('regErr', 'ALL FIELDS REQUIRED'); return; }
+        try {
+            const res = await fetch(API + '/api/auth/register', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password })
+            });
+            if (!res.ok) { const t = await res.text(); showErr('regErr', t || 'REGISTRATION FAILED'); return; }
+            showToast(':: ACCOUNT CREATED — PLEASE LOGIN ::');
+            showPage('loginPage');
+        } catch(e) { showErr('regErr', 'SERVER UNREACHABLE'); }
+    }
+
+    function logout() { token = ''; showPage('loginPage'); showToast(':: DISCONNECTED ::'); }
+
+    function fileSelected(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        selectedFile = file;
+        document.getElementById('selectedFileName').textContent = '>> ' + file.name.toUpperCase() + ' [' + formatSize(file.size) + ']';
+        document.getElementById('selectedFile').style.display = 'flex';
+    }
+
+    function dragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag'); }
+    function dragLeave() { document.getElementById('dropZone').classList.remove('drag'); }
+    function dropFile(e) {
+        e.preventDefault();
+        document.getElementById('dropZone').classList.remove('drag');
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        selectedFile = file;
+        document.getElementById('selectedFileName').textContent = '>> ' + file.name.toUpperCase() + ' [' + formatSize(file.size) + ']';
+        document.getElementById('selectedFile').style.display = 'flex';
+    }
+
+    async function uploadFile() {
+        if (!selectedFile) { showToast(':: SELECT A FILE FIRST ::'); return; }
+        const expiryDays = document.getElementById('expiryDays').value;
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        const progress = document.getElementById('uploadProgress');
+        const bar = document.getElementById('progressBar');
+        progress.style.display = 'block';
+        bar.style.width = '40%';
+        try {
+            let url = API + '/api/files/upload';
+            if (expiryDays) url += '?expiryDays=' + expiryDays;
+            const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: formData });
+            bar.style.width = '100%';
+            setTimeout(() => { progress.style.display = 'none'; bar.style.width = '0'; }, 600);
+            if (res.ok) {
+                showToast(':: FILE UPLOADED SUCCESSFULLY ::');
+                selectedFile = null;
+                document.getElementById('selectedFile').style.display = 'none';
+                document.getElementById('fileInput').value = '';
+                loadFiles();
+            } else { showToast(':: UPLOAD FAILED ::'); }
+        } catch(e) { progress.style.display = 'none'; showToast(':: UPLOAD ERROR ::'); }
+    }
+
+    async function loadFiles() {
+        try {
+            const res = await fetch(API + '/api/files/my', { headers: authHeaders() });
+            if (!res.ok) return;
+            const files = await res.json();
+            renderFiles(files);
+            updateMetrics(files);
+        } catch(e) {}
+    }
+
+    function renderFiles(files) {
+        const el = document.getElementById('fileList');
+        if (!files.length) { el.innerHTML = '<div class="empty">:: NO FILES FOUND :: UPLOAD SOMETHING ::</div>'; return; }
+        const now = new Date();
+        el.innerHTML = files.map(f => {
+            const expired = f.expiresAt && new Date(f.expiresAt) < now;
+            const expiry = f.expiresAt ? (expired ? 'EXPIRED' : 'EXP: ' + new Date(f.expiresAt).toLocaleDateString()) : 'NO EXPIRY';
+            return `
+      <div class="file-item">
+        <div class="file-type">${getIcon(f.fileType)}</div>
+        <div class="file-info">
+          <div class="file-name">${f.fileName.toUpperCase()}</div>
+          <div class="file-meta">${formatSize(f.fileSize)} // ${f.downloadCount} DL // ${expiry}</div>
+        </div>
+        <div class="file-actions">
+          <span class="badge ${expired ? 'badge-expired' : 'badge-active'}">${expired ? 'DEAD' : 'LIVE'}</span>
+          ${!expired ? `<button class="btn-action btn-link" onclick="copyLink(${f.id}, this)">[COPY LINK]</button>` : ''}
+          <button class="btn-action btn-del" onclick="deleteFile(${f.id})">[DEL]</button>
+        </div>
+      </div>`;
+        }).join('');
+    }
+
+    function updateMetrics(files) {
+        const now = new Date();
+        document.getElementById('mTotal').textContent = files.length;
+        document.getElementById('mActive').textContent = files.filter(f => !f.expiresAt || new Date(f.expiresAt) > now).length;
+        document.getElementById('mDownloads').textContent = files.reduce((s, f) => s + (f.downloadCount || 0), 0);
+        document.getElementById('mExpired').textContent = files.filter(f => f.expiresAt && new Date(f.expiresAt) <= now).length;
+    }
+
+    async function copyLink(id, btn) {
+        try {
+            const res = await fetch(API + '/api/files/' + id + '/download', { headers: authHeaders() });
+            if (!res.ok) { showToast(':: ERROR GETTING LINK ::'); return; }
+            const data = await res.json();
+            navigator.clipboard.writeText(data.downloadUrl).then(() => {
+                btn.textContent = '[✓ COPIED]';
+                setTimeout(() => btn.textContent = '[COPY LINK]', 2000);
+                showToast(':: LINK COPIED TO CLIPBOARD ::');
+            });
+        } catch(e) { showToast(':: ERROR ::'); }
+    }
+
+    async function deleteFile(id) {
+        try {
+            await fetch(API + '/api/files/' + id, { method: 'DELETE', headers: authHeaders() });
+            showToast(':: FILE DELETED ::');
+            loadFiles();
+        } catch(e) { showToast(':: DELETE ERROR ::'); }
+    }
+
+    function getIcon(type) {
+        if (!type) return '📄';
+        if (type.includes('image')) return '🖼';
+        if (type.includes('pdf')) return '📕';
+        if (type.includes('video')) return '🎬';
+        if (type.includes('audio')) return '🎵';
+        if (type.includes('zip') || type.includes('compressed')) return '📦';
+        return '📄';
+    }
+
+    function formatSize(bytes) {
+        if (!bytes) return '—';
+        if (bytes < 1024) return bytes + 'B';
+        if (bytes < 1048576) return (bytes/1024).toFixed(1) + 'KB';
+        return (bytes/1048576).toFixed(1) + 'MB';
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2500);
+    }
+</script>
+</body>
+</html>
